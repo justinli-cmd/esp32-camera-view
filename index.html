@@ -638,7 +638,7 @@
     if (
       key === lastPhotoKey &&
       !$("photo").hidden &&
-      Date.now() - lastPhotoLoadedAtMs < 60000
+      Date.now() - lastPhotoLoadedAtMs < 12000
     ) {
       return true;
     }
