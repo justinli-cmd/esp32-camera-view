@@ -1,6 +1,7 @@
 // Supabase Edge Function: camera-signal-v1
 // GET: authenticated browser reads the latest cellular signal.
-// POST: authenticated A7670SA firmware reports a sampled AT+CSQ + registration status.
+// GET ?role=device&csq=N&registered=0|1: device submits lightweight telemetry over HTTP GET.
+// POST JSON: supported alternative for device telemetry.
 // Deploy with Verify JWT OFF, because these clients use their own header tokens.
 // Required function secrets:
 // CAMERA_SIGNAL_VIEW_TOKEN  = value entered into the camera V5 viewer
@@ -31,15 +32,18 @@ Deno.serve(async (request: Request) => {
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if(!view || !device || !url || !serviceKey) return respond({ok:false,error:"server_not_configured"},503);
-  if(request.method === "GET" && !equalFixed(request.headers.get("x-view-token"),view))
+  const parsedUrl = new URL(request.url);
+  const deviceGet = request.method === "GET" && parsedUrl.searchParams.get("role") === "device";
+  const writing = request.method === "POST" || deviceGet;
+  if(!writing && !equalFixed(request.headers.get("x-view-token"),view))
     return respond({ok:false,error:"unauthorized"},401);
-  if(request.method === "POST" && !equalFixed(request.headers.get("x-device-token"),device))
+  if(writing && !equalFixed(request.headers.get("x-device-token"),device))
     return respond({ok:false,error:"unauthorized"},401);
 
   const headers = {apikey:serviceKey,Authorization:`Bearer ${serviceKey}`,"Content-Type":"application/json"};
   const endpoint = `${url}/rest/v1/camera_signal_status`;
   try {
-    if(request.method === "GET") {
+    if(!writing) {
       const response = await fetch(
         endpoint+"?device_id=eq.camera-2&select=csq,registered,measured_at&limit=1",
         {headers:{...headers,Accept:"application/json"},cache:"no-store"}
@@ -48,7 +52,17 @@ Deno.serve(async (request: Request) => {
       const rows = await response.json();
       return respond({ok:true,signal:rows[0]??null});
     }
-    const body = await request.json().catch(()=>null);
+    const body = deviceGet
+      ? {
+          csq: Number(parsedUrl.searchParams.get("csq")),
+          registered: parsedUrl.searchParams.get("registered") === "1"
+        }
+      : await request.json().catch(()=>null);
+    // Missing registration must fail rather than silently reporting false.
+    if(deviceGet && !["0","1"].includes(parsedUrl.searchParams.get("registered") ?? ""))
+      return respond({ok:false,error:"invalid_signal"},400);
+    if(deviceGet && !/^(?:[0-9]|[12][0-9]|3[01]|99)$/.test(parsedUrl.searchParams.get("csq") ?? ""))
+      return respond({ok:false,error:"invalid_signal"},400);
     const csq = body?.csq;
     const registered = body?.registered;
     if(!Number.isInteger(csq) || (csq!==99 && (csq<0 || csq>31)) || typeof registered!=="boolean")
