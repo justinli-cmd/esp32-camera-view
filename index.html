@@ -135,6 +135,8 @@
       font-weight:700;
       overflow-wrap:anywhere;
     }
+    .signal-stat { grid-column:1 / -1; }
+    .signal-detail { margin-top:6px; color:var(--muted); font-size:12px; line-height:1.5; }
     .dpad {
       display:grid;
       grid-template-columns:repeat(3,minmax(0,1fr));
@@ -188,7 +190,7 @@
 
   <h1>第二台 4G 攝影機</h1>
   <div class="sub">
-    ESP32-S3 N16R8 · OV5640 · SIMCOM A7670SA · Supabase V5
+    GOOUUU ESP32-S3 · OV3660 · SIMCOM A7670SA · Supabase V5
   </div>
 
   <section class="panel">
@@ -245,6 +247,11 @@
       <div class="stat">
         <div class="label">目前操作狀態</div>
         <div class="value" id="operationStatus">待機</div>
+      </div>
+      <div class="stat signal-stat" aria-live="polite">
+        <div class="label">目前 4G 網路收訊（A7670SA）</div>
+        <div class="value" id="networkSignal">尚未取得收訊回報</div>
+        <div class="signal-detail" id="networkSignalDetail">登入後讀取；無裝置回報時不會推測收訊強度。</div>
       </div>
     </div>
 
@@ -360,6 +367,79 @@
 
   const VIEW_API = BASE + "camera-view-v5";
   const COMMAND_API = BASE + "camera-command-v5";
+  const SIGNAL_API = BASE + "camera-signal-v1";
+  const SIGNAL_POLL_MS = 30000;
+  const SIGNAL_STALE_MS = 240000;
+  let signalBusy = false;
+  let lastSignalFetchMs = 0;
+
+  // CSQ is an RSSI indicator (0..31), not LTE RSRP and not upload speed.
+  function signalLabel(csq) {
+    if (csq === 99) return "未知";
+    if (csq >= 20) return "良好";
+    if (csq >= 13) return "普通";
+    if (csq >= 7) return "偏弱";
+    return "微弱";
+  }
+
+  function displaySignal(data) {
+    const s = data && (data.signal || data);
+    const n = s ? Number(s.csq) : NaN;
+    const when = s ? Date.parse(s.measured_at || s.updated_at || "") : NaN;
+    if (!Number.isInteger(n) || (n !== 99 && (n < 0 || n > 31)) || !Number.isFinite(when)) {
+      setText("networkSignal", "尚無收訊資料");
+      setText("networkSignalDetail", "等待 A7670SA 回報 AT+CSQ；不代表目前無網路。");
+      return;
+    }
+    const ageSec = Math.max(0, Math.floor((Date.now() - when) / 1000));
+    const stamp = fmt(new Date(when));
+    if (Date.now() - when > SIGNAL_STALE_MS) {
+      setText("networkSignal", "收訊資料已過期");
+      setText("networkSignalDetail", "最後回報：" + stamp + "（" + ageSec + " 秒前）；不能據此判斷目前仍在線。");
+      return;
+    }
+    const isRegistered = s.registered === true || s.registration_status === 1 || s.registration_status === 5;
+    const rssi = n === 99 ? null : (n === 0 ? -113 : n === 31 ? -51 : -113 + 2 * n);
+    setText("networkSignal", (isRegistered ? "LTE 已註冊 · " : "網路狀態未確認 · ") + signalLabel(n));
+    setText("networkSignalDetail",
+      "CSQ " + (n === 99 ? "未知" : n + "/31") +
+      (rssi === null ? "" : " · RSSI 約 " + (n === 0 ? "≤ -113" : n === 31 ? "≥ -51" : rssi) + " dBm") +
+      " · 最後回報：" + stamp + "（" + ageSec + " 秒前）"
+    );
+  }
+
+  async function refreshSignal(force=false) {
+    if (!connected || !viewToken || signalBusy || document.hidden) return;
+    const now = Date.now();
+    if (!force && now - lastSignalFetchMs < SIGNAL_POLL_MS) return;
+    lastSignalFetchMs = now;
+    signalBusy = true;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    try {
+      const response = await fetch(SIGNAL_API, {
+        method: "GET",
+        headers: {"x-view-token": viewToken},
+        cache: "no-store",
+        signal: controller.signal
+      });
+      if (response.status === 404) {
+        setText("networkSignal", "尚未啟用收訊回報");
+        setText("networkSignalDetail", "須先部署 Supabase camera-signal-v1，並讓 ESP32-S3 傳送 CSQ。");
+        return;
+      }
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const data = await response.json();
+      if (data.ok !== true) throw new Error(data.error || "無效回應");
+      displaySignal(data);
+    } catch (_) {
+      setText("networkSignal", "收訊資訊暫不可用");
+      setText("networkSignalDetail", "無法讀取收訊回報；照片與馬達控制不受這個欄位影響。");
+    } finally {
+      clearTimeout(timeout);
+      signalBusy = false;
+    }
+  }
 
   const $ = id => document.getElementById(id);
 
@@ -385,7 +465,7 @@
 
   let lastPhotoKey = "";
   let lastPhotoLoadedAtMs = 0;
-  const FRONTEND_BUILD = "V5.5-PAGEHIDE-CONTROL-CLOSE-20261120";
+  const FRONTEND_BUILD = "V5.6-LTE-SIGNAL-STATUS-20261130";
   const AUTO_PHOTO_RETRY_DELAYS_MS = [10000, 20000, 40000];
   const PASSIVE_RETRY_COOLDOWN_MS = 180000;
   let passiveRetryAfter = 0;
@@ -728,6 +808,7 @@
         controller ? { signal: controller.signal } : {}
       );
       renderState(data);
+      if (connected) void refreshSignal();
       return data;
     } finally {
       if (timer !== null) clearTimeout(timer);
@@ -1081,6 +1162,7 @@
       const data = await refreshView();
 
       connected = true;
+      void refreshSignal(true);
 
       $("refreshBtn").disabled = false;
 
