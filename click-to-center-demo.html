@@ -48,6 +48,9 @@ legend{color:#d4e1ee;font-weight:bold;padding:0 5px}
 </style>
 </head>
 <body>
+<div role="region" aria-label="實機控制入口" style="max-width:800px;margin:16px auto;padding:15px;border:2px solid #2fb69c;border-radius:12px;background:#112a36;color:#fff;font-family:Arial,'Noto Sans TC',sans-serif;line-height:1.7">
+<strong style="font-size:18px">Camera2 實機操作（Camera2 Wi-Fi）</strong><p>本頁以下仍是模擬示範。想讓 GOOUUU ESP32-S3 真正轉動，請先燒錄 Camera2_Direct_AP_Test 韌體，用 Mac 連接 <strong>Camera2-Motor-Test</strong> Wi-Fi（密碼見 Arduino 序列監控器），再進入攝影機自己提供的控制網頁。<br><strong>左右 −180°～+180°；上下 −90°～+90°。</strong>斷電後需重新校正；上下閒置 PWM 保持仍需穩定的 5V 供電。</p><a href="http://192.168.4.1/" style="display:inline-block;background:#148b76;color:white;padding:10px 16px;border-radius:9px;font-weight:bold;text-decoration:none">進入真正的馬達控制網頁（需先連 Camera2 Wi-Fi）</a><p style="font-size:12px;color:#b8cad6">目前使用本地 Wi-Fi 直接控制，不支援經 4G／ParkingJi 遠端操控。上傳原本韌體後將不再提供此本機控制頁。</p></div>
+
 <main>
 <header>
 <h1>攝影機｜點擊置中與指定角度</h1>
@@ -129,9 +132,9 @@ legend{color:#d4e1ee;font-weight:bold;padding:0 5px}
 <p class="muted">以下只是讓你測試操作邏輯，並非已實測的硬體限位。真正的安全值必須由工程師在現場校正。</p>
 <div class="controls">
 <div><label for="panLimit">左右可動範圍（±度）</label>
-<select id="panLimit"><option value="45">±45°（預設保守值）</option><option value="90">±90°</option><option value="135">±135°</option><option value="180">±180°（需實機確認纏線安全）</option></select></div>
+<select id="panLimit"><option value="45">±45°（預設保守值）</option><option value="90">±90°</option><option value="135">±135°</option><option value="180" selected>±180°（需實機確認纏線安全）</option></select></div>
 <div><label for="tiltLimit">上下可動範圍（±度）</label>
-<select id="tiltLimit"><option value="30">±30°（預設模擬值）</option><option value="45">±45°</option><option value="60">±60°</option><option value="90">±90°（須機構校正）</option></select></div>
+<select id="tiltLimit"><option value="30">±30°</option><option value="45">±45°</option><option value="60">±60°</option><option value="90" selected>±90°（須機構校正）</option></select></div>
 <div><label for="hfov">模擬水平視角 FOV</label><input id="hfov" type="number" min="10" max="150" value="60"></div>
 <div><label for="vfov">模擬垂直視角 FOV</label><input id="vfov" type="number" min="10" max="150" value="60"></div>
 </div>
@@ -139,7 +142,7 @@ legend{color:#d4e1ee;font-weight:bold;padding:0 5px}
 <button id="limitExample" class="secondary">試試：只剩下 10°，卻需向下 30°</button>
 <button id="reset" class="secondary">重設模擬中心</button>
 </div>
-<div id="limitState" class="status warn">示範設定：上下 ±30°、左右 ±45°，不代表實際 MG90S 的校正結果。</div>
+<div id="limitState" class="status warn">示範設定：上下 ±90°、左右 ±180°，不代表實際 MG90S 的校正結果。</div>
 </section>
 
 <section class="panel">
