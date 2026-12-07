@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>第二台攝影機｜點擊置中與角度測試</title>
+<style>
+:root{color-scheme:dark;--bg:#101827;--panel:#1d293b;--text:#eff5fc;--muted:#abbcd2;--line:#3e536c;--good:#a3ead0;--warn:#ffdb91;--danger:#ffaaaa}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Noto Sans TC","Microsoft JhengHei",sans-serif;margin:0;padding:20px 12px}
+main{max-width:800px;margin:0 auto}
+h1{font-size:24px;margin:0 0 5px}h2{font-size:18px;margin:0 0 10px}
+p{margin:7px 0 12px}small,.muted{color:var(--muted);font-size:13px}
+.panel{background:var(--panel);padding:17px;border-radius:16px;margin-top:15px}
+.note{border:1px solid #d59b45;background:#352d21;border-radius:12px;padding:12px 14px;color:#ffdb91}
+.scene{position:relative;aspect-ratio:4/3;overflow:hidden;border:1px solid #62748a;border-radius:13px;background:#09111c;cursor:crosshair;touch-action:manipulation;max-width:640px;margin:12px auto}
+.scene svg,.scene img{display:block;width:100%;height:100%;object-fit:contain}
+.scene img[hidden],.scene svg[hidden]{display:none}
+.crosshair{position:absolute;left:50%;top:50%;width:38px;height:38px;transform:translate(-50%,-50%);pointer-events:none}
+.crosshair:before,.crosshair:after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px #102132}
+.crosshair:before{height:38px;width:2px;left:18px}.crosshair:after{width:38px;height:2px;top:18px}
+.marker{position:absolute;width:34px;height:34px;border:3px solid #ff9e54;background:#ff9e5430;box-shadow:0 0 0 2px #fff;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;transition:left .38s,top .38s}
+.marker:before{content:"";position:absolute;width:6px;height:6px;background:#fff;left:11px;top:11px;border-radius:100%}
+button,.upload{padding:11px 12px;background:#147d74;border:1px solid transparent;border-radius:10px;font:600 14px/1.3 inherit;color:white;cursor:pointer;touch-action:manipulation}
+button.secondary,.upload{background:#34465e}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #79d9fa}
+button.selected{outline:2px solid #a3ead0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin:9px 0 13px}
+.grid button{min-height:48px}
+.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.controls label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+input[type=number],select{width:100%;border:1px solid #5b7190;background:#111d2d;color:white;border-radius:9px;padding:10px;font-size:15px}
+input[type=checkbox]{width:18px;height:18px;accent-color:#2fa492}
+fieldset{border:1px solid var(--line);border-radius:12px;margin:10px 0;padding:12px}
+legend{color:#d4e1ee;font-weight:bold;padding:0 5px}
+.badge{border-radius:100px;background:#32455b;padding:4px 9px;font-size:12px;color:#e2ebf8}
+.summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.stat{background:#111d2d;border-radius:10px;padding:10px}
+.stat strong{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.status{padding:12px;border-radius:10px;background:#122b36;color:#d5f7f0;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px}
+.status.error{background:#402727;color:#ffd0c4}
+.status.warn{background:#403421;color:#ffdb91}
+.inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.code{white-space:pre-wrap;word-break:break-word;background:#0c1726;border-radius:10px;padding:12px;color:#cddaf0;font:12px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;max-height:190px;overflow:auto}
+.footer{margin:20px 2px;color:#93a8bf;font-size:12px}
+@media(max-width:460px){.controls{grid-template-columns:1fr}.panel{padding:13px}h1{font-size:21px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>攝影機｜點擊置中與指定角度</h1>
+<p class="muted">原 GitHub 攝影機網站的功能試用版 · Click-to-Center / Angle Presets</p>
+<div class="note"><strong>純介面模擬，不會驅動任何真實馬達。</strong>此頁不連接 ParkingJi、Supabase 或實際 ESP32。可先確認操作流程，再交由工程師整合。</div>
+</header>
+<section class="panel">
+<div class="inline" style="justify-content:space-between"><h2 style="margin:0">攝影機畫面</h2><span class="badge">點一下選目標</span></div>
+<p class="muted">點選照片中的任何位置，模擬「先檢查上下限位 → 檢查左右限位 → 一筆指令移動 → 拍照回傳」。白色十字是畫面中心，橘色圓圈是點選位置。</p>
+<div id="scene" class="scene" tabindex="0" aria-label="示範攝影機畫面，點擊設定置中目標">
+<svg id="sampleScene" viewBox="0 0 640 480" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="示範戶外攝影機照片">
+<defs><linearGradient id="sky" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#8bacba"/><stop offset="1" stop-color="#c9d8d4"/></linearGradient></defs>
+<rect width="640" height="480" fill="url(#sky)"/>
+<rect y="285" width="640" height="195" fill="#809a83"/>
+<path d="M0 320Q170 290 320 318T640 303V480H0Z" fill="#6c896b"/>
+<path d="M0 400H640" stroke="#bdc5ba" stroke-width="12"/>
+<rect x="55" y="165" width="250" height="195" fill="#b4b7a7" stroke="#68767c" stroke-width="8"/>
+<rect x="90" y="205" width="75" height="70" fill="#728f95" stroke="#e2e9e1" stroke-width="9"/>
+<rect x="198" y="205" width="75" height="70" fill="#728f95" stroke="#e2e9e1" stroke-width="9"/>
+<rect x="160" y="300" width="64" height="60" fill="#8f8c7b"/>
+<path d="M42 167L178 99L310 167Z" fill="#836f66"/>
+<path d="M432 408V162" stroke="#655d50" stroke-width="18"/>
+<path d="M431 219L355 169M431 246L506 169M431 292L350 250" stroke="#655d50" stroke-width="10"/>
+<circle cx="370" cy="160" r="56" fill="#4f7b62"/><circle cx="455" cy="137" r="63" fill="#5b8969"/>
+<circle cx="512" cy="178" r="55" fill="#477457"/><circle cx="356" cy="250" r="55" fill="#66916c"/>
+<rect x="497" y="350" width="67" height="47" rx="3" fill="#e4c49b" stroke="#826d56" stroke-width="3"/>
+<path d="M532 350V397" stroke="#a99478" stroke-width="3"/>
+</svg>
+<img id="localPhoto" hidden alt="使用者選取的本機照片">
+<div class="crosshair"></div><div id="marker" class="marker" hidden></div>
+</div>
+<div class="inline">
+<label class="upload" for="photoFile">選擇本機照片試用</label><input id="photoFile" type="file" accept="image/*" hidden>
+<button id="restoreSample" class="secondary">使用示範畫面</button>
+</div>
+<p class="muted">上傳圖片只在目前瀏覽器中顯示，不會傳到伺服器。若照片不是目前相機拍攝的內容，角度換算僅供測試流程。</p>
+<div class="summary">
+<div class="stat"><small>模擬水平位置</small><strong id="panPos">0°</strong></div>
+<div class="stat"><small>模擬上下位置</small><strong id="tiltPos">0°</strong></div>
+</div>
+<div id="status" class="status" aria-live="polite">已準備好。可點擊照片或選擇下方預設角度。</div>
+</section>
+
+<section class="panel">
+<h2>指定水平角度｜28BYJ-48</h2>
+<p class="muted">角度是以已校正的正前方為 0°，不是馬達原生的絕對位置。模擬限位之外的目標會拒絕。</p>
+<div class="grid" id="panButtons">
+<button data-axis="pan" data-angle="-180">左 180°</button>
+<button data-axis="pan" data-angle="-135">左 135°</button>
+<button data-axis="pan" data-angle="-90">左 90°</button>
+<button data-axis="pan" data-angle="-45">左 45°</button>
+<button data-axis="pan" data-angle="0">置中 0°</button>
+<button data-axis="pan" data-angle="45">右 45°</button>
+<button data-axis="pan" data-angle="90">右 90°</button>
+<button data-axis="pan" data-angle="135">右 135°</button>
+<button data-axis="pan" data-angle="180">右 180°</button>
+</div>
+<h2>指定上下角度｜MG90S</h2>
+<p class="muted">以中心 0° 計算；上下 ±180° 超出一般 180° 伺服馬達的總行程，故不提供。</p>
+<div class="grid" id="tiltButtons">
+<button data-axis="tilt" data-angle="90">上 90°</button>
+<button data-axis="tilt" data-angle="45">上 45°</button>
+<button data-axis="tilt" data-angle="0">上下置中</button>
+<button data-axis="tilt" data-angle="-45">下 45°</button>
+<button data-axis="tilt" data-angle="-90">下 90°</button>
+</div>
+<fieldset>
+<legend>自由輸入指定角度（測試）</legend>
+<div class="controls">
+<div><label for="manualPan">左右（-180 至 180°）</label><input id="manualPan" type="number" min="-180" max="180" step="1" value="0"></div>
+<div><label for="manualTilt">上下（-90 至 90°）</label><input id="manualTilt" type="number" min="-90" max="90" step="1" value="0"></div>
+</div>
+<div class="inline" style="margin-top:10px"><button id="gotoBoth">兩軸移動到指定角度</button><button id="centerBoth" class="secondary">兩軸置中 0°</button></div>
+</fieldset>
+</section>
+
+<section class="panel">
+<h2>模擬機械安全限位</h2>
+<p class="muted">以下只是讓你測試操作邏輯，並非已實測的硬體限位。真正的安全值必須由工程師在現場校正。</p>
+<div class="controls">
+<div><label for="panLimit">左右可動範圍（±度）</label>
+<select id="panLimit"><option value="45">±45°（預設保守值）</option><option value="90">±90°</option><option value="135">±135°</option><option value="180">±180°（需實機確認纏線安全）</option></select></div>
+<div><label for="tiltLimit">上下可動範圍（±度）</label>
+<select id="tiltLimit"><option value="30">±30°（預設模擬值）</option><option value="45">±45°</option><option value="60">±60°</option><option value="90">±90°（須機構校正）</option></select></div>
+<div><label for="hfov">模擬水平視角 FOV</label><input id="hfov" type="number" min="10" max="150" value="60"></div>
+<div><label for="vfov">模擬垂直視角 FOV</label><input id="vfov" type="number" min="10" max="150" value="60"></div>
+</div>
+<div class="inline" style="margin-top:12px">
+<button id="limitExample" class="secondary">試試：只剩下 10°，卻需向下 30°</button>
+<button id="reset" class="secondary">重設模擬中心</button>
+</div>
+<div id="limitState" class="status warn">示範設定：上下 ±30°、左右 ±45°，不代表實際 MG90S 的校正結果。</div>
+</section>
+
+<section class="panel">
+<h2>上下馬達不下垂：保持力矩示意</h2>
+<p class="muted">正式韌體應把「不接受新控制命令」與「停止 MG90S 保持 PWM」分開。此開關只能模擬狀態，不能讓實體馬達保持位置。</p>
+<label class="inline"><input id="holdTilt" type="checkbox" checked> 閒置時仍保持 MG90S PWM（概念測試）</label>
+<div id="holdInfo" class="status">模擬：停止遠端控制時仍保持上下位置。實際需使用穩定 5V、獨立馬達供電，並檢查過熱與堵轉。</div>
+</section>
+
+<section class="panel">
+<h2>預計發給設備的控制指令</h2>
+<p class="muted">僅展示操作格式，不會連線或送出。正式版須由後端配發操作 ID、綁定照片版本、在 ESP32 再驗證限位與 NVS 防重播。</p>
+<pre id="plan" class="code">{ "kind": "idle" }</pre>
+<button id="copyPlan" class="secondary">複製最近一次操作資料</button>
+</section>
+<div class="footer">Camera2 功能原型 DEMO 1 · 模擬攝影機視角與位置，尚未取得實機校正參數。<a href="./index.html" style="color:#c4e3fc">返回原本攝影機網頁</a></div>
+</main>
+<script>
+(function(){
+"use strict";
+var scene=document.getElementById("scene"),photo=document.getElementById("localPhoto"),sample=document.getElementById("sampleScene");
+var marker=document.getElementById("marker"),status=document.getElementById("status"),plan=document.getElementById("plan");
+var state={pan:0,tilt:0,busy:false,trusted:true,revision:0};
+var $=function(id){return document.getElementById(id);};
+var rad=function(d){return d*Math.PI/180;};
+var deg=function(r){return r*180/Math.PI;};
+var rnd=function(n){return Math.round(n*10)/10;};
+var nice=function(n){return rnd(n)+"°";};
+function log(text,kind){status.textContent=text;status.className="status"+(kind?" "+kind:"");}
+function showPlan(o){plan.textContent=JSON.stringify(o,null,2);}
+function limits(){return {pan:Number($("panLimit").value),tilt:Number($("tiltLimit").value)};}
+function refresh(){
+ $("panPos").textContent=nice(state.pan);$("tiltPos").textContent=nice(state.tilt);
+ var lim=limits();
+ $("limitState").textContent="模擬位置：水平 "+nice(state.pan)+" / 限位 ±"+lim.pan+"°，上下 "+nice(state.tilt)+" / 限位 ±"+lim.tilt+"°。"+(!state.trusted?" 位置不可信，須重新校正。":"");
+ var all=document.querySelectorAll("button[data-axis],#gotoBoth,#centerBoth,#limitExample");
+ all.forEach(function(b){b.disabled=state.busy||!state.trusted;});
+}
+function reject(which,target,current,lim,kind){
+ var delta=rnd(target-current),available=Math.max(0,rnd((delta>=0?lim-current:current+lim)));
+ var dir=which==="tilt"?(delta>=0?"上":"下"):(delta>=0?"右":"左");
+ var what=which==="tilt"?"上下馬達":"左右馬達";
+ log(what+"受限：需要向"+dir+" "+Math.abs(delta)+"°，目前剩餘可動約 "+available+"°。\n結果：兩顆馬達都不移動；不拍照。","error");
+ showPlan({kind:kind,rejected:true,reason:which+"_limit",needed_deg:Math.abs(delta),remaining_deg:available,no_movement:true});
+}
+function command(targetPan,targetTilt,kind,meta){
+ if(state.busy)return;
+ if(!state.trusted){log("位置不可信：請先恢復模擬校正；實機則必須現場校正。","error");return;}
+ var lim=limits();
+ var pan=rnd(targetPan),tilt=rnd(targetTilt);
+ if(!Number.isFinite(pan)||!Number.isFinite(tilt)){log("角度數字無效","error");return;}
+ if(tilt<-lim.tilt-0.001||tilt>lim.tilt+0.001){reject("tilt",tilt,state.tilt,lim.tilt,kind);return;}
+ if(pan<-lim.pan-0.001||pan>lim.pan+0.001){reject("pan",pan,state.pan,lim.pan,kind);return;}
+ var data={kind:kind,target_pan_deg:pan,target_tilt_deg:tilt,check_order:["tilt","pan"],photo_revision:state.revision};
+ if(meta)data.click=meta;
+ showPlan(data);
+ state.busy=true;refresh();
+ log("模擬安全檢查通過。\n水平："+nice(state.pan)+" → "+nice(pan)+"；上下："+nice(state.tilt)+" → "+nice(tilt)+"。\n執行一筆目標角度指令，接著等待新照片（模擬中）。");
+ window.setTimeout(function(){
+   state.pan=pan;state.tilt=tilt;state.revision++;state.busy=false;
+   if(kind==="aim"&&!marker.hidden){marker.style.left="50%";marker.style.top="50%";}
+   refresh();
+   log("模擬完成：已到達水平 "+nice(pan)+"、上下 "+nice(tilt)+"。\n模擬收到新照片 #"+state.revision+"；原圖保持不變，真正畫面需由 ESP32 重新拍攝。\n可繼續下一筆操作。");
+ },850);
+}
+function imageBox(){
+ var r=scene.getBoundingClientRect(),left=0,top=0,w=r.width,h=r.height;
+ if(!photo.hidden&&photo.naturalWidth&&photo.naturalHeight){
+   var ratio=photo.naturalWidth/photo.naturalHeight,screenRatio=r.width/r.height;
+   if(ratio>screenRatio){h=w/ratio;top=(r.height-h)/2;}
+   else{w=h*ratio;left=(r.width-w)/2;}
+ }
+ return {r:r,left:left,top:top,w:w,h:h};
+}
+function mark(x,y){
+ var m=imageBox();
+ marker.hidden=false;
+ marker.style.left=(m.left+m.w*x)/m.r.width*100+"%";
+ marker.style.top=(m.top+m.h*y)/m.r.height*100+"%";
+}
+function aim(x,y){
+ if(state.busy)return;
+ var fovH=Number($("hfov").value),fovV=Number($("vfov").value);
+ if(!(fovH>=10&&fovH<=150&&fovV>=10&&fovV<=150)){log("模擬視角需在 10～150° 之間。","error");return;}
+ var dPan=deg(Math.atan((2*x-1)*Math.tan(rad(fovH/2))));
+ var dTilt=deg(Math.atan((1-2*y)*Math.tan(rad(fovV/2))));
+ mark(x,y);
+ command(state.pan+dPan,state.tilt+dTilt,"aim",{x_norm:rnd(x*100)/100,y_norm:rnd(y*100)/100,delta_pan_deg:rnd(dPan),delta_tilt_deg:rnd(dTilt)});
+}
+scene.addEventListener("click",function(e){
+ var m=imageBox(),x=(e.clientX-m.r.left-m.left)/m.w,y=(e.clientY-m.r.top-m.top)/m.h;
+ if(x<0||x>1||y<0||y>1){log("請點擊照片範圍內，不要點黑邊。","warn");return;}
+ aim(x,y);
+});
+scene.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();aim(.5,.5);}});
+document.querySelectorAll("button[data-axis]").forEach(function(b){
+ b.addEventListener("click",function(){
+  var a=Number(b.dataset.angle);
+  if(b.dataset.axis==="pan")command(a,state.tilt,"goto",{axis:"pan",angle:a});
+  else command(state.pan,a,"goto",{axis:"tilt",angle:a});
+ });
+});
+$("gotoBoth").addEventListener("click",function(){
+ var p=Number($("manualPan").value),t=Number($("manualTilt").value);
+ if(!Number.isFinite(p)||!Number.isFinite(t)||p<-180||p>180||t<-90||t>90){log("水平角度範圍 -180～180°；上下 -90～90°。","error");return;}
+ command(p,t,"goto",{axis:"both"});
+});
+$("centerBoth").addEventListener("click",function(){command(0,0,"goto",{axis:"both",preset:"center"});});
+["panLimit","tiltLimit"].forEach(function(id){$(id).addEventListener("change",refresh);});
+$("reset").addEventListener("click",function(){
+ if(state.busy)return;
+ state.pan=0;state.tilt=0;state.trusted=true;state.revision=0;$("holdTilt").checked=true;marker.hidden=true;refresh();
+ $("holdInfo").textContent="模擬：停止遠端控制時仍保持上下位置。實際需使用穩定 5V、獨立馬達供電，並檢查過熱與堵轉。";
+ log("已將模擬位置重設為中心。實體設備不可依此重設，必須先現場校正。");
+ showPlan({kind:"demo_reset",not_a_device_command:true});
+});
+$("limitExample").addEventListener("click",function(){
+ if(state.busy||!state.trusted)return;
+ $("tiltLimit").value="30";$("vfov").value="60";
+ state.pan=0;state.tilt=-20;refresh();
+ log("設定範例：目前上下位置 -20°，下方極限 -30°，剩餘 10°。接下來測試要求再往下 30°。","warn");
+ aim(.5,1);
+});
+$("holdTilt").addEventListener("change",function(){
+ if(this.checked){
+  $("holdInfo").textContent="模擬 PWM 已恢復，但若先前曾因重力移動，位置仍不可信；請按「重設模擬中心」。實機必須先現場確認位置。";
+  log("已模擬恢復保持 PWM；先前釋放期間可能已發生角度偏移。","warn");
+ } else {
+  state.trusted=false;
+  $("holdInfo").textContent="模擬釋放 MG90S：重力可能使鏡頭下垂。位置因此標記不可信，所有移動鎖定。真實攝影機不得用假定角度自動回正。";
+  log("模擬已釋放上下伺服馬達：角度可能下垂，因此停止一切移動，須現場重新校正。","error");
+ }
+ refresh();
+});
+$("photoFile").addEventListener("change",function(){
+ var f=this.files&&this.files[0];if(!f)return;
+ if(!f.type.startsWith("image/")){log("請選擇圖片檔。","error");return;}
+ var url=URL.createObjectURL(f);
+ photo.onload=function(){sample.hidden=true;photo.hidden=false;marker.hidden=true;URL.revokeObjectURL(url);log("已載入本機照片（沒有上傳到任何伺服器）。點選圖片測試置中。");};
+ photo.onerror=function(){URL.revokeObjectURL(url);log("無法載入圖片。","error");};
+ photo.src=url;
+});
+$("restoreSample").addEventListener("click",function(){photo.hidden=true;photo.removeAttribute("src");sample.hidden=false;marker.hidden=true;log("已恢復示範畫面。");});
+$("copyPlan").addEventListener("click",function(){
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(plan.textContent).then(function(){log("已複製模擬指令。");}).catch(function(){log("請手動選取下方 JSON 內容複製。","warn");});}
+ else log("請手動選取下方 JSON 內容複製。","warn");
+});
+refresh();
+})();
+</script>
+</body></html>
