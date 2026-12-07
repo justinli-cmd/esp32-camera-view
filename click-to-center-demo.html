@@ -48,8 +48,7 @@ legend{color:#d4e1ee;font-weight:bold;padding:0 5px}
 </style>
 </head>
 <body>
-<div role="region" aria-label="實機控制入口" style="max-width:800px;margin:16px auto;padding:15px;border:2px solid #2fb69c;border-radius:12px;background:#112a36;color:#fff;font-family:Arial,'Noto Sans TC',sans-serif;line-height:1.7">
-<strong style="font-size:18px">Camera2 實機操作（Camera2 Wi-Fi）</strong><p>本頁以下仍是模擬示範。想讓 GOOUUU ESP32-S3 真正轉動，請先燒錄 Camera2_Direct_AP_Test 韌體，用 Mac 連接 <strong>Camera2-Motor-Test</strong> Wi-Fi（密碼見 Arduino 序列監控器），再進入攝影機自己提供的控制網頁。<br><strong>左右 −180°～+180°；上下 −90°～+90°。</strong>斷電後需重新校正；上下閒置 PWM 保持仍需穩定的 5V 供電。</p><a href="http://192.168.4.1/" style="display:inline-block;background:#148b76;color:white;padding:10px 16px;border-radius:9px;font-weight:bold;text-decoration:none">進入真正的馬達控制網頁（需先連 Camera2 Wi-Fi）</a><p style="font-size:12px;color:#b8cad6">目前使用本地 Wi-Fi 直接控制，不支援經 4G／ParkingJi 遠端操控。上傳原本韌體後將不再提供此本機控制頁。</p></div>
+<div role="region" aria-label="實機控制入口" style="max-width:800px;margin:16px auto;padding:15px;border:2px solid #2fb69c;border-radius:12px;background:#112a36;color:#fff;font-family:Arial,'Noto Sans TC',sans-serif;line-height:1.7"><strong style="font-size:18px">Camera2 實機控制｜只用辦公室 Wi-Fi</strong><p>這頁下方是按鈕與點擊位置的模擬示範，不會直接控制馬達。要操作真正的 ESP32-S3，請燒錄 Camera2_Office_WiFi_Limits 韌體，讓 ESP32 與 Mac 都連同一個辦公室 Wi-Fi。從 Arduino 序列監控器查詢攝影機的 LAN IP 和本次開機 PIN，在 Mac Safari 手動開啟 <strong>http://攝影機的IP/</strong> 並登入。新版提供水平手動標記左右軟限位、上下 MG90S 小幅 PWM 安全校正、指定角度與點照片置中；不建立 Camera2-Motor-Test AP，不使用 4G／ParkingJi。</p><p style="font-size:12px;color:#b8cad6">目前 GitHub Pages 是 HTTPS，無法直接在此用 HTTP API 安全跨站操控區域網路的 ESP32；請切換到 ESP32 自己提供的本機網頁。不確定實體安全中心前不要按下伺服 PWM 啟用鍵。</p></div>
 
 <main>
 <header>
